@@ -12,8 +12,8 @@ the binary on your `PATH`. See [[Installation]].
 ## 2. See what it found
 
 The CLI finds its endpoint and credential on its own: from the environment, the
-ReportMate app's saved connection, the device runner's preferences, an Entra
-sign-in through `az`, or an AWS deployment's Secrets Manager. Check what it
+ReportMate app's saved connection, an Entra sign-in through `az`, the device
+runner's preferences, or an AWS deployment's Secrets Manager. Check what it
 resolved:
 
 ```

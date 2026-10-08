@@ -85,8 +85,11 @@ leaks in. It checks:
 The `openapi-sync` workflow runs every Monday (and on demand), regenerates
 `tests/openapi.json` from the `reportmate-api` source with its
 `scripts/export_openapi.py`, and opens a pull request on `chore/openapi-sync`
-when it changes. A route added to the API fails that pull request until the CLI
-has a command for it.
+when it changes. When the refreshed spec gains an operation, the parity test
+(`every_api_operation_has_a_command`) fails on that branch until the CLI has a
+command for it and a `ROUTES` row. A pull request opened by the workflow's own
+token does not start the `ci` workflow by itself, so run it on that branch or
+push to it to see the result.
 
 ## Adding a command
 

@@ -10,7 +10,8 @@ The ReportMate apps for Mac and Windows bundle the binary from these releases,
 so a machine that runs the app already has it: on a Mac it sits inside the app
 with a `/usr/local/bin/reportmateutil` link, and on Windows beside the app in
 `C:\Program Files\ReportMate`. On such a machine the CLI also picks up the app's
-saved connection, so there is nothing to configure (see [[Configuration]]).
+saved connection (`connection.json` on a Mac, the shared registry settings on
+Windows), so there is nothing to configure (see [[Configuration]]).
 
 ## Release assets
 

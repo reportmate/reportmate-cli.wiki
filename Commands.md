@@ -1,11 +1,17 @@
 # Commands
 
 The complete `reportmateutil` command surface, read from `src/cli.rs` and
-`src/main.rs`. Every command except `config` makes exactly one request to the
+`src/main.rs`. Every command except `config` makes one request to the
 ReportMate API; the method and path are listed so you can reason about scopes.
-The CLI covers every operation in the API's OpenAPI document — a contract test
-fails the build when the API gains a route the CLI has no command for (see
-[[Development]]).
+When no credential is set and no app connection supplies one, the CLI may first
+read `GET /api/v1/auth/config` to discover an Entra audience (see
+[[Configuration]]).
+
+A contract test fails the build when the API's OpenAPI document, as copied into
+`tests/openapi.json`, has an operation the CLI has no command for (see
+[[Development]]). Operations the API has that no command names yet —
+`GET`/`PUT /api/v1/inventory-state` and `GET`/`DELETE /api/v1/admin/orphans` —
+are reachable with `raw`, and their GET forms with `module`.
 
 ## Global flags
 
@@ -137,7 +143,7 @@ Subcommands:
 | `module NAME` | | One module document. The name is passed through unchecked |
 | `events` | `--limit N`, `--type T` | `--type` is one of `success`, `warning`, `error`, `info`, `system` |
 | `installs-log` | | Managed-software (Munki or Cimian) install log |
-| `log TOOL` | | Log tail for one tool root, for example `munki`, `cimian`, `intune` |
+| `log TOOL` | | One log root with its tails. `TOOL` is the root key the device reports: `installs`, `bootstrap`, `reports`, `state`, `encryption`, `users`, `utilities`, `notifications`, `mdm` or `installer` |
 | `usage` | `--days N` (1–548), `--app NAME` (sent as `appName`) | Application usage history for this device |
 | `archive` | | Admin scope |
 | `unarchive` | | Admin scope |
@@ -148,7 +154,7 @@ reportmateutil device SERIAL123 events --limit 20 --type error
 ```
 
 ```
-reportmateutil device SERIAL123 log munki
+reportmateutil device SERIAL123 log installs
 ```
 
 ```
@@ -332,19 +338,19 @@ Sweeps one tool's log tails across every device that reports it. Prints JSON.
 
 | Argument / flag | Sent as | Notes |
 |---|---|---|
-| `TOOL` | path | Log root / tool name as the management module reports it, for example `munki` or `cimian` |
+| `TOOL` | path | Log root key as the management module reports it: `installs`, `bootstrap`, `reports`, `state`, `encryption`, `users`, `utilities`, `notifications`, `mdm` or `installer` |
 | `--levels` | `levels` | Comma-separated `error`, `warning`, `info`, `debug`; API default `error,warning` |
 | `--platform` | `platform` | `windows` or `macos` |
 | `--file` | `file` | Only lines from this file within the root, for example `run.log` |
 | `--grep` | `q` | Case-insensitive substring the line must contain |
 | `--summary` | `summary=true` | Also return fleet-wide message patterns |
-| `--max-lines-per-device N` | `maxLinesPerDevice` | 1–5000 |
+| `--max-lines-per-device N` | `maxLinesPerDevice` | 1–5000, API default 200 |
 | `--include-archived` | `includeArchived=true` | |
 | `--limit N` | `limit` | Devices, 1–5000 |
 | `--offset N` | `offset` | Devices to skip |
 
 ```
-reportmateutil logs munki --levels error --grep "timed out" --summary
+reportmateutil logs installs --levels error --grep "timed out" --summary
 ```
 
 ## events
@@ -480,8 +486,10 @@ reportmateutil api-keys revoke 0123456789ab
 
 ## admin
 
-Maintenance and diagnostics. Everything here needs the admin scope and prints
-JSON, except `usage-history export`, which prints CSV.
+Maintenance and diagnostics. Everything here prints JSON except
+`usage-history export`, which prints CSV. `usage-history` and `installs` need
+the admin scope; `debug-database` (`GET /api/v1/debug/database`, outside
+`/admin`) needs only `read`.
 
 ### admin usage-history
 
@@ -514,7 +522,9 @@ reportmateutil admin usage-history export --from 2026-08-01 --to 2026-09-01 --ou
 
 `reset-baseline` archives and removes rows dated before `--before`. Without
 `--confirm` the API returns a preview and changes nothing. `--reason` is
-recorded on the archived rows so the batch can be identified later.
+recorded on the archived rows so the batch can be identified later. The API
+also takes a repeatable `device` parameter that limits the reset to given
+serial numbers; the CLI has no flag for it, so send it with `raw`.
 
 ```
 reportmateutil admin usage-history reset-baseline --before 2026-01-01 --reason "term reset" --confirm

@@ -48,7 +48,8 @@ Mapped onto the CLI:
 
 | Commands | Scope |
 |---|---|
-| `devices`, `device` (read subcommands), `module`, `apps`, `certificates`, `logs`, `events`, `events failures`, `events payload`, `dashboard`, `health`, `metrics`, `negotiate`, `admin debug-database`, `settings get` | `read` |
+| `devices`, `device` (read subcommands), `module`, `apps`, `certificates`, `logs`, `events`, `events failures`, `events payload`, `dashboard`, `metrics`, `negotiate`, `admin debug-database`, `settings get` | `read` |
+| `health` | none at the API; the CLI still resolves a credential before sending it |
 | `events submit` | `ingest` |
 | `device … archive`, `unarchive`, `delete` | `admin` |
 | `api-keys …`, `admin usage-history …`, `admin installs …` | `admin` |

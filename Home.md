@@ -10,19 +10,22 @@ on; the device agents are `reportmate-client-mac` and `reportmate-client-win`.
 
 ## What it does
 
-- Covers the whole `/api/v1` surface: fleet and device reads, module reports,
+- Covers the `/api/v1` surface: fleet and device reads, module reports,
   applications usage and distribution, certificates, fleet-wide log sweeps,
   events and ingest failures, dashboard, health and metrics, API keys,
-  usage-history and installs maintenance, and org settings. `raw` reaches any
-  path with any method.
+  usage-history and installs maintenance, and org settings. `module` reaches
+  any GET route under `/api/v1/`, and `raw` reaches any path with any method,
+  which is how the API's inventory-state and orphan-cleanup operations are
+  called (they have no dedicated command yet).
 - Configures itself. The endpoint and credential come from the environment, the
-  ReportMate app's saved connection, the device runner's preferences, an Entra
-  sign-in through `az`, or an AWS deployment's Secrets Manager, in that order.
+  ReportMate app's saved connection, an Entra sign-in through `az`, the device
+  runner's preferences, or an AWS deployment's Secrets Manager, in that order.
   `reportmateutil config` shows what it found.
 - Prints JSON for scripts and agents with `--output json`; errors go to stderr
   with a non-zero exit code.
-- Stays in step with the API: a contract test fails when the API's OpenAPI
-  document has an operation the CLI has no command for.
+- Tracks the API: a contract test fails when the copy of the API's OpenAPI
+  document in `tests/openapi.json` has an operation the CLI has no command for,
+  and a weekly workflow refreshes that copy.
 
 Latest release: `v2026.09.11.1807`, built from the head of `main`.
 
@@ -41,18 +44,20 @@ Latest release: `v2026.09.11.1807`, built from the head of `main`.
 
 ## Where it sits
 
-| Repo | What it is |
-|---|---|
-| [reportmate-api](https://github.com/reportmate/reportmate-api) | FastAPI ingest and query backend |
-| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | Next.js dashboard |
-| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | Windows agent |
-| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | macOS agent |
-| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | This admin CLI, `reportmateutil` |
-| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | MCP server exposing the fleet to AI agents |
-| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | Azure deployment module |
-| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | AWS deployment module |
-| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | Docker Compose stack |
-| [reportmate-website](https://github.com/reportmate/reportmate-website) | Marketing site, reportmate.app |
+| Repo | Wiki | What it is |
+|---|---|---|
+| [reportmate-api](https://github.com/reportmate/reportmate-api) | [wiki](https://github.com/reportmate/reportmate-api/wiki) | FastAPI ingest and query backend; every command here calls it |
+| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | [wiki](https://github.com/reportmate/reportmate-app-web/wiki) | Next.js dashboard |
+| [reportmate-app-swift](https://github.com/reportmate/reportmate-app-swift) | [wiki](https://github.com/reportmate/reportmate-app-swift/wiki) | ReportMate for Mac, which bundles `reportmateutil` |
+| [reportmate-app-csharp](https://github.com/reportmate/reportmate-app-csharp) | [wiki](https://github.com/reportmate/reportmate-app-csharp/wiki) | ReportMate for Windows, which bundles `reportmateutil` |
+| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | [wiki](https://github.com/reportmate/reportmate-client-win/wiki) | Windows agent, `managedreportsrunner` |
+| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | [wiki](https://github.com/reportmate/reportmate-client-mac/wiki) | macOS agent, `managedreportsrunner` |
+| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | [wiki](https://github.com/reportmate/reportmate-cli/wiki) | This admin CLI, `reportmateutil` |
+| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | [wiki](https://github.com/reportmate/reportmate-mcp/wiki) | MCP server exposing the fleet to AI agents |
+| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | [wiki](https://github.com/reportmate/terraform-azurerm-reportmate/wiki) | Azure deployment module |
+| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | [wiki](https://github.com/reportmate/terraform-aws-reportmate/wiki) | AWS deployment module |
+| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | [wiki](https://github.com/reportmate/selfhosted-docker-reportmate/wiki) | Docker Compose stack |
+| [reportmate-website](https://github.com/reportmate/reportmate-website) | [wiki](https://github.com/reportmate/reportmate-website/wiki) | Marketing site, reportmate.app |
 
 ## License
 

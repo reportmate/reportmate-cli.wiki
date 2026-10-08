@@ -97,7 +97,8 @@ $env:REPORTMATE_API_KEY = "rm_example_notarealsecret"
 
 ## The app's saved connection
 
-The ReportMate app writes its non-secret connection to `connection.json`:
+ReportMate for Mac writes its non-secret connection to `connection.json`. The
+CLI looks for the file at:
 
 | Platform | Path |
 |---|---|
@@ -107,6 +108,11 @@ The ReportMate app writes its non-secret connection to `connection.json`:
 
 Keys read: `apiUrl` (or `apiBaseUrl`), `authMethod` (`entraBearer`, `apiKey`,
 `passphrase`), `oidcAudience` and `cloud`.
+
+ReportMate for Windows keeps its connection in the registry it shares with the
+Windows runner (`HKLM\SOFTWARE\ReportMate\Settings`), so on Windows the app's
+endpoint and `ReadApiKey` arrive through the runner step below rather than
+through `connection.json`.
 
 A secret the app uses comes from the macOS Keychain generic-password item with
 service `com.github.reportmate.mac` and account `ApiKey` or `Passphrase`. macOS
