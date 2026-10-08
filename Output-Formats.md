@@ -1,48 +1,49 @@
 # Output Formats
 
-What each command prints, where it prints it, and what the process exits with.
-This is the page to read before wiring the CLI into a script.
+What each command prints, where, and what the process exits with. Read this
+before wiring the CLI into a script or an agent.
 
 ## The `--output` flag
 
-`--output` is global and takes `table` or `json`, defaulting to `table`. It only
-changes anything on two commands.
+`--output` is global and takes `table` (default) or `json`. It changes the
+output of three commands.
 
 | Command | `--output table` | `--output json` |
 |---|---|---|
 | `devices` | Table | Pretty JSON |
-| `events` | Table | Pretty JSON |
+| `events` (the list, not its subcommands) | Table | Pretty JSON |
+| `config` | Labelled lines | JSON object |
+| `metrics`, `admin usage-history export` | Body verbatim | Body verbatim |
+| `raw` | Pretty JSON, or the body verbatim for a text response | same |
 | every other command | Pretty JSON | Pretty JSON |
 
-`device`, `module`, `health`, `archive`, `unarchive`, `delete`, `api-keys`,
-`admin`, `settings` and `raw` have no table renderer and print JSON whatever you
-pass. That is deliberate for `device` in particular — the document is deeply
-nested and has no sensible column layout.
-
-There is no CSV, YAML, TSV, or template output, and no `--fields` or `--columns`
-selection. Reach for `jq` on the JSON.
+There is no CSV, YAML or template output and no column selection; use `jq` on
+the JSON.
 
 ## JSON output
 
-JSON is pretty-printed with indentation and a trailing newline, and is the API
-response body unmodified — the CLI does not unwrap, rename, or reshape it. If
-serialization somehow fails, an empty line is printed rather than an error,
-which is worth knowing if you ever see one.
+JSON is pretty-printed with a trailing newline and is the API response body
+unmodified: the CLI does not unwrap, rename or reshape it, so the shape is the
+API's. Check it against the API's OpenAPI document rather than assuming a key.
 
 ```
-reportmate devices --output json | jq -r '.devices[] | [.serialNumber, .platform] | @tsv'
+reportmateutil devices --output json | jq -r '.devices[] | [.serialNumber, .platform] | @tsv'
 ```
 
-Because the body is passed through untouched, the exact shape is the API's, not
-the CLI's. Check the response against the API's OpenAPI document rather than
-assuming a key exists.
+A success with an empty body prints `null`.
+
+## Text output
+
+`metrics` (Prometheus exposition) and `admin usage-history export` (CSV) print
+the body exactly as received. If one of those endpoints answers with JSON
+instead, it is pretty-printed. `export --out PATH` writes the file and prints
+`wrote N rows to PATH` on stderr.
 
 ## Table output
 
-Tables are rendered with `comfy-table` in its default style: ASCII box drawing,
-one header row, columns sized to content.
+Tables use `comfy-table`'s default ASCII style.
 
-`devices` renders four columns.
+`devices` has four columns.
 
 | Column | Source key |
 |---|---|
@@ -51,72 +52,45 @@ one header row, columns sized to content.
 | Platform | `platform` |
 | Last Seen | `lastSeen` |
 
-The renderer accepts either a bare JSON array or an object with a `devices`
-array. When the response carries a `total`, it is printed on its own line below
-the table.
+It accepts a bare array or an object with a `devices` array, and prints
+`total: N` below the table when the response carries `total`.
 
-```
-+---------+------------+----------+----------------------+
-| Serial  | Name       | Platform | Last Seen            |
-+=========+============+==========+======================+
-| WS-0001 | design-01  | Windows  | 2026-09-03T14:02:11Z |
-| WS-0002 | design-02  | Windows  | 2026-09-03T13:55:40Z |
-+---------+------------+----------+----------------------+
-total: 2
-```
-
-`events` renders four columns, each resolved from the first key present in the
-row.
+`events` has four columns, each from the first key present in the row.
 
 | Column | Keys tried, in order |
 |---|---|
 | Time | `timestamp`, `ts`, `createdAt` |
 | Serial | `serialNumber`, `device`, `deviceId` |
 | Kind | `kind`, `eventType`, `status` |
-| Message | `message` |
+| Message | `message`, cut to 77 characters plus `...` when longer than 80 |
 
-Messages longer than 80 characters are truncated to 77 characters plus `...`.
-Use `--output json` when you need the full text.
-
-Any value that is missing, or that is not a JSON string, renders as `-`. A
-numeric or boolean field therefore shows as `-` in the table even though it is
-present in the JSON. If a table looks emptier than the data, check the JSON.
-
-An unrecognised response shape produces a header row and no data rows rather
-than an error, so an empty table is not proof of an empty fleet.
+Any value that is missing or not a JSON string renders as `-`, and an
+unrecognised response shape gives a header with no rows. An empty table is not
+proof of an empty fleet; re-run with `--output json`.
 
 ## Streams and exit codes
 
-Data goes to stdout. Errors go to stderr, prefixed by `Error:`, and include the
-method, path, HTTP status and the full upstream response body.
+Data goes to stdout. Errors go to stderr, prefixed `Error:`, with the method,
+path, HTTP status and full upstream body.
 
 ```
-Error: GET /api/v1/devices -> 401 Unauthorized: {"detail":"X-API-Key was not recognized (sole credential presented)"}
+Error: GET /api/v1/devices -> 401 Unauthorized: {"detail":"..."}
 ```
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Success, including `--help` and `--version` |
-| 1 | Any runtime failure — non-2xx response, network or TLS error, timeout, unparseable JSON, missing configuration, or a local guard such as a missing `--confirm` |
-| 2 | Command-line parsing error, from `clap` |
+| 1 | Any runtime failure: a non-2xx response, network or TLS error, timeout, unparseable JSON, no endpoint or credential, or a local guard such as a missing `--confirm` |
+| 2 | Command-line parsing error |
 
-There is no distinct exit code per HTTP status. A script that needs to tell a
-404 from a 500 has to parse stderr.
+There is no exit code per HTTP status; parse stderr to tell a 404 from a 500.
 
 ## Piping
 
-On Unix the CLI restores the default `SIGPIPE` disposition at startup, so
-closing the pipe early terminates the process cleanly instead of panicking with
-`failed printing to stdout: Broken pipe`. Note that the shell then reports the
-signal exit status (typically 141) rather than 0.
+On Unix the CLI restores the default `SIGPIPE` behaviour, so closing the pipe
+early ends the process cleanly instead of panicking. The shell then reports the
+signal status (typically 141).
 
 ```
-reportmate devices --output json | head -20
+reportmateutil devices --output json | head -20
 ```
-
-Windows has no `SIGPIPE`; this is a no-op there.
-
-## Empty and null responses
-
-An HTTP success with an empty body prints `null`. That is a successful command,
-not a failure — some mutation endpoints return nothing.

@@ -1,66 +1,58 @@
 # reportmate-cli
 
-`reportmate-cli` is the admin command-line interface for ReportMate. It is a
-single cross-platform binary, written in Rust, that talks to the ReportMate API
-over HTTPS and prints either a table or JSON.
+`reportmateutil` is the admin command-line interface for ReportMate: one
+cross-platform Rust binary that talks to the ReportMate API over HTTPS and
+prints a table or JSON. It is named `reportmateutil` so that `reportmate` stays
+the name of the ReportMate app, which bundles it.
 
-It runs on your workstation. It is not an agent: it collects nothing from the
-machine it runs on, and it is unrelated to `reportmate-client-win` and
-`reportmate-client-mac`, which are the agents installed on managed endpoints.
+It is an admin tool, not an agent. It collects nothing from the machine it runs
+on; the device agents are `reportmate-client-mac` and `reportmate-client-win`.
 
-## Scope — read this first
+## What it does
 
-This repo is small and early. At HEAD it is about 600 lines of Rust across five
-files, and it is best understood as a thin, honest wrapper over the REST API
-rather than a finished admin tool. Specifically:
+- Covers the whole `/api/v1` surface: fleet and device reads, module reports,
+  applications usage and distribution, certificates, fleet-wide log sweeps,
+  events and ingest failures, dashboard, health and metrics, API keys,
+  usage-history and installs maintenance, and org settings. `raw` reaches any
+  path with any method.
+- Configures itself. The endpoint and credential come from the environment, the
+  ReportMate app's saved connection, the device runner's preferences, an Entra
+  sign-in through `az`, or an AWS deployment's Secrets Manager, in that order.
+  `reportmateutil config` shows what it found.
+- Prints JSON for scripts and agents with `--output json`; errors go to stderr
+  with a non-zero exit code.
+- Stays in step with the API: a contract test fails when the API's OpenAPI
+  document has an operation the CLI has no command for.
 
-- Every command maps to exactly one API request. There is no local caching, no
-  client-side filtering, no retry, and no pagination beyond passing `--limit`
-  and `--offset` through to the server.
-- Configuration is **environment variables only**. There is no config file, no
-  profiles, and no `login` command. The source notes a config file as a future
-  idea; it does not exist.
-- Responses are handled as untyped JSON. Only the device list and the event list
-  have table renderers; everything else prints JSON regardless of `--output`.
-- There is no shell-completion command, no `--verbose`/`--quiet`, no proxy flag,
-  and no colour control.
-- The test suite covers URL encoding and query-string building only. Nothing
-  that performs a network request is tested.
-
-Everything documented in this wiki was read out of the code at HEAD. Nothing is
-aspirational.
-
-## Where it sits
-
-The CLI is a client of the ReportMate API, the same API the web dashboard and
-the device agents use. Agents POST telemetry in; the CLI reads it back out and
-performs a handful of administrative mutations.
-
-| Repo | What it is |
-|---|---|
-| [reportmate-api](https://github.com/reportmate/reportmate-api) | FastAPI ingest + query backend |
-| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | Next.js dashboard |
-| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | Windows agent (C# / .NET) |
-| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | macOS agent |
-| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | Cross-platform admin CLI |
-| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | MCP server exposing the fleet to AI agents |
-| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | Azure deployment module |
-| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | AWS deployment module |
-| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | Docker Compose stack + Packer appliance |
-| [reportmate-website](https://github.com/reportmate/reportmate-website) | Marketing site, reportmate.app |
+Latest release: `v2026.09.11.1807`, built from the head of `main`.
 
 ## Pages
 
 | Page | What is on it |
 |---|---|
-| [[Getting Started]] | Zero to a first successful query |
-| [[Installation]] | Release binaries per platform, and building from source |
-| [[Commands]] | Every command, subcommand and flag, with the endpoint each calls |
-| [[Configuration]] | The four environment variables |
+| [[Getting Started]] | Zero to a first query |
+| [[Installation]] | Release assets, the macOS package, building from source |
+| [[Commands]] | Every command, subcommand and flag, with the request each sends |
+| [[Configuration]] | How the endpoint and credential are resolved, and every environment variable |
 | [[Authentication]] | Credential types, headers, and the scope each command needs |
-| [[Output Formats]] | Table vs JSON, which commands honour `--output`, exit codes |
-| [[Development]] | Build, test, lint, and how releases are cut |
+| [[Output Formats]] | Table, JSON and text output, streams, exit codes |
+| [[Development]] | Build, test, the contract tests, releases |
 | [[Troubleshooting]] | Failure modes with their actual error text |
+
+## Where it sits
+
+| Repo | What it is |
+|---|---|
+| [reportmate-api](https://github.com/reportmate/reportmate-api) | FastAPI ingest and query backend |
+| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | Next.js dashboard |
+| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | Windows agent |
+| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | macOS agent |
+| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | This admin CLI, `reportmateutil` |
+| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | MCP server exposing the fleet to AI agents |
+| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | Azure deployment module |
+| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | AWS deployment module |
+| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | Docker Compose stack |
+| [reportmate-website](https://github.com/reportmate/reportmate-website) | Marketing site, reportmate.app |
 
 ## License
 

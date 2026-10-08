@@ -1,92 +1,97 @@
 # Getting Started
 
-The shortest path from nothing to a fleet listing. You need a ReportMate API
-you can reach and a credential for it.
+The shortest path from nothing to a fleet listing.
 
 ## 1. Get the binary
 
-Download the archive for your platform from the
-[Releases page](https://github.com/reportmate/reportmate-cli/releases) and
-extract the `reportmate` binary onto your `PATH`. See [[Installation]] for the
-per-platform details and for building from source.
+On a machine that runs the ReportMate app, `reportmateutil` is already
+installed. Otherwise download the package or tarball for your platform from the
+[Releases page](https://github.com/reportmate/reportmate-cli/releases) and put
+the binary on your `PATH`. See [[Installation]].
 
-## 2. Point it at your API
+## 2. See what it found
 
-The CLI is configured entirely through environment variables. Two are required:
-the API base URL and one credential.
+The CLI finds its endpoint and credential on its own: from the environment, the
+ReportMate app's saved connection, the device runner's preferences, an Entra
+sign-in through `az`, or an AWS deployment's Secrets Manager. Check what it
+resolved:
+
+```
+reportmateutil config
+```
+
+If it reports no endpoint or no credential, set them explicitly:
 
 ```
 export REPORTMATE_API_URL=https://reportmate.example.com
-export REPORTMATE_API_KEY=rm_ops_9f4c1d2b8a7e
 ```
 
-On Windows PowerShell:
-
 ```
-$env:REPORTMATE_API_URL = "https://reportmate.example.com"
-$env:REPORTMATE_API_KEY = "rm_ops_9f4c1d2b8a7e"
+export REPORTMATE_API_KEY=rm_example_notarealsecret
 ```
 
-Both must be set in every shell that runs the CLI — there is no config file and
-no `login` command that persists anything. See [[Configuration]].
+For an Entra-protected API, sign in with `az login` instead of setting a key;
+the CLI reads the audience from the API and asks `az` for a token. See
+[[Configuration]] for the full order.
 
 ## 3. Check the connection
 
-`health` hits the API's liveness endpoint. It is the cheapest way to confirm the
-URL and credential are both good.
-
 ```
-reportmate health
+reportmateutil health
 ```
 
-Add `--ready` to make the API also probe its database.
+Add `--ready` to include the API's database probe.
 
 ```
-reportmate health --ready
+reportmateutil health --ready
 ```
 
 ## 4. List the fleet
 
 ```
-reportmate devices --limit 20
+reportmateutil devices --limit 20
 ```
 
-You get a four-column table: serial, device name, platform, last seen. The
-server's total, when it sends one, is printed underneath.
+You get a table of serial, device name, platform and last seen, with the
+server's total underneath when it sends one.
 
 ```
-+---------+------------+----------+----------------------+
-| Serial  | Name       | Platform | Last Seen            |
-+=========+============+==========+======================+
-| WS-0001 | design-01  | Windows  | 2026-09-03T14:02:11Z |
-| WS-0002 | design-02  | Windows  | 2026-09-03T13:55:40Z |
-+---------+------------+----------+----------------------+
++-----------+-----------+----------+----------------------+
+| Serial    | Name      | Platform | Last Seen            |
++=========================================================+
+| SERIAL123 | design-01 | Windows  | 2026-09-03T14:02:11Z |
+|-----------+-----------+----------+----------------------|
+| SERIAL456 | design-02 | macOS    | 2026-09-03T13:55:40Z |
++-----------+-----------+----------+----------------------+
 total: 2
 ```
 
 ## 5. Look at one device
 
-Pass a serial number. Device detail is deeply nested, so this always prints
-JSON, whatever `--output` says.
+Device detail is deeply nested, so it always prints JSON.
 
 ```
-reportmate device WS-0001
+reportmateutil device SERIAL123
 ```
 
-Narrow it to a single module document when you only care about one area:
+Narrow it to one module, or to a quick summary:
 
 ```
-reportmate device WS-0001 --module installs
+reportmateutil device SERIAL123 module installs
+```
+
+```
+reportmateutil device SERIAL123 info
 ```
 
 ## 6. Use it from a script
 
-`--output json` is global and works on the two commands that have a table view.
-Everything else is JSON already.
+`--output json` is global. Every command prints JSON with it; most print JSON
+without it.
 
 ```
-reportmate devices --output json | jq -r '.devices[].serialNumber'
+reportmateutil devices --output json | jq -r '.devices[].serialNumber'
 ```
 
-Next: [[Commands]] for the full surface, [[Authentication]] for which credential
-you need for which command.
+Next: [[Commands]] for the full surface, [[Authentication]] for which
+credential each command needs.

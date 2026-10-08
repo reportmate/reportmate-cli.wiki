@@ -1,39 +1,37 @@
 # Authentication
 
-How the CLI proves who it is, and which credential each command needs. All
-authorization decisions are made by the API — the CLI only chooses a header and
-sends it.
+How the CLI proves who it is, and which credential each command needs. The API
+makes every authorization decision; the CLI only picks one credential and sends
+it. Where that credential comes from is covered in [[Configuration]].
 
 ## Credentials
 
-| Credential | Environment variable | Header sent | Character |
-|---|---|---|---|
-| Scoped API key | `REPORTMATE_API_KEY` | `X-API-Key` | Per-client, scope-limited, individually revocable. Preferred |
-| Shared passphrase | `REPORTMATE_PASSPHRASE` | `X-Client-Passphrase` | Legacy. Shared across the fleet, not scoped, not individually revocable |
-| Internal secret | `REPORTMATE_INTERNAL_SECRET` | `X-Internal-Secret` | Internal-service credential. Only `settings set` requires it |
+| Credential | Source | Header sent |
+|---|---|---|
+| Scoped API key | `REPORTMATE_API_KEY`, the app's Keychain item, or the Windows runner's `ReadApiKey` | `X-API-Key` |
+| OIDC bearer token | `REPORTMATE_TOKEN`, or minted by `az account get-access-token` for the Entra audience | `Authorization: Bearer <token>` |
+| Shared passphrase | `REPORTMATE_PASSPHRASE`, the app's Keychain item, the runner's preferences, or AWS Secrets Manager | `X-Client-Passphrase` |
+| Internal secret | `REPORTMATE_INTERNAL_SECRET` only | `X-Internal-Secret` |
 
-The CLI will not start without `REPORTMATE_API_URL` and at least one of the
-first two. `REPORTMATE_API_KEY` takes precedence when both are present.
+Exactly one of the first three is sent. In the environment the order is API key,
+then token, then passphrase. The internal secret, when set, is added to every
+request alongside it.
 
-If `REPORTMATE_INTERNAL_SECRET` is set it is attached to every request in
-addition to the primary credential — it is not scoped to the one command that
-needs it. Because the API treats the internal secret as a full-access
-credential, exporting it in a general-purpose shell effectively gives every
-command you run full privileges. Set it only in the shell where you are about
-to run `settings set`.
+A scoped API key is the preferred credential. An Entra sign-in needs no stored
+secret at all: the CLI asks `az` for a token each time it runs.
 
 ## API key format
 
 A key looks like `rm_<id>_<secret>`. The `id` is a public lookup handle; the
-`secret` is hashed on the server and stored only as a hash. The full key is
-returned exactly once, by `api-keys create`, and cannot be retrieved afterwards.
+secret is stored by the API only as a hash, so the full key is returned exactly
+once, by `api-keys create`.
 
 ```
-reportmate api-keys create ci-reader --scope read
+reportmateutil api-keys create ci-reader --scope read
 ```
 
-Use the whole `rm_..._...` string as `REPORTMATE_API_KEY`. Use the separate `id`
-field from that same response when you later want to revoke it.
+Use the whole key as `REPORTMATE_API_KEY`. Use the separate `id` field from the
+same response to revoke it later.
 
 ## Scopes
 
@@ -43,52 +41,46 @@ and path.
 | Scope | Covers |
 |---|---|
 | `read` | GET requests |
-| `ingest` | POST telemetry — used by the device agents, not by this CLI |
-| `admin` | Anything under an `/admin` path, plus every PUT, PATCH and DELETE |
+| `ingest` | POST requests outside `/admin` |
+| `admin` | Any path containing `/admin`, plus every PUT, PATCH and DELETE |
 
 Mapped onto the CLI:
 
-| Commands | Scope needed |
+| Commands | Scope |
 |---|---|
-| `devices`, `device`, `module`, `events`, `health`, `settings get`, `raw` | `read` |
-| `archive`, `unarchive`, `delete` | `admin` |
-| `api-keys list`, `api-keys create`, `api-keys revoke` | `admin` |
-| `admin cleanup-usage`, `admin clear-errors` | `admin` |
-| `settings set` | internal secret — the admin scope is not sufficient |
+| `devices`, `device` (read subcommands), `module`, `apps`, `certificates`, `logs`, `events`, `events failures`, `events payload`, `dashboard`, `health`, `metrics`, `negotiate`, `admin debug-database`, `settings get` | `read` |
+| `events submit` | `ingest` |
+| `device … archive`, `unarchive`, `delete` | `admin` |
+| `api-keys …`, `admin usage-history …`, `admin installs …` | `admin` |
+| `settings set`, `settings discover` | internal secret; no scope is sufficient |
+| `raw` | depends on the method and path |
 
-Note that `api-keys create` is a POST but lives under `/admin`, so it needs
-`admin` rather than `ingest`.
+API keys are the only scope-limited credential. The API grants the shared
+passphrase and the internal secret every scope, so a passphrase can run
+destructive admin commands. A bearer token's scopes come from its roles, groups
+or `scp` claims as mapped by the API's OIDC settings.
 
-Only per-client API keys are scope-limited. The shared passphrase and the
-internal secret are granted all scopes by the API for backward compatibility, so
-a passphrase can perform destructive admin operations. That is the main argument
-for moving off it.
+Because the internal secret is a full-access credential sent on every request,
+set it only in the shell where you run `settings set` or `settings discover`.
 
 ## Recommended setup
 
-1. Mint yourself a read-only key for day-to-day querying, and use it as your
-   default `REPORTMATE_API_KEY`.
-2. Mint a separate admin-scoped key, kept out of your default shell profile, for
-   `archive`, `delete`, `api-keys` and `admin` work.
-3. Give automation its own named key per consumer, so one can be revoked without
+1. Use a read-only key, or Entra sign-in, for day-to-day querying.
+2. Keep a separate admin-scoped key out of your default shell profile for
+   lifecycle, `api-keys` and `admin` work.
+3. Give each automation its own named key so one can be revoked without
    affecting the others.
 
 ```
-reportmate api-keys create fleet-audit --scope read
+reportmateutil api-keys create fleet-audit --scope read
 ```
 
 ## What the CLI does not do
 
-- It does not store credentials. Nothing is written to disk, to a keychain, or
-  to a credential manager. There is no `login` or `logout`.
-- It does not read a credential from a flag or from stdin, which means the key
-  never appears in your shell history via the CLI itself — but it does live in
-  your environment, and therefore in whatever file exports it.
-- It does not redact anything. Error output includes the full upstream response
-  body, so be careful pasting failures into a ticket.
-- It does not verify a credential before running a command; an invalid one
-  surfaces as a 401 from the API.
-- It offers no way to skip TLS verification and no way to add a CA. The build
-  enables reqwest's `rustls-tls` feature, which uses a bundled root store rather
-  than the operating system's, so a privately-issued API certificate will be
-  rejected with no flag available to override it.
+- It never writes a credential anywhere. It reads the app's Keychain item but
+  does not create or change it.
+- It does not take a credential from a flag or stdin.
+- It does not redact error output: an error includes the full upstream response
+  body.
+- It does not check a credential before running a command; an invalid one
+  surfaces as a 401.

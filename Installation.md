@@ -1,91 +1,114 @@
 # Installation
 
-There is one artifact: a statically-named `reportmate` binary. It has no
-runtime dependencies, no installer, and no post-install configuration — put it
-on your `PATH` and set the environment variables from [[Configuration]].
+The CLI is one binary, `reportmateutil` (`reportmateutil.exe` on Windows), with
+no runtime dependencies. The tool is named `reportmateutil` so that
+`reportmate` stays the name of the ReportMate app.
 
-## Release binaries
+## Bundled with the ReportMate apps
 
-Tagged releases build on GitHub Actions and attach one gzipped tarball per
-target to the release. The build matrix at HEAD is:
+The ReportMate apps for Mac and Windows bundle the binary from these releases,
+so a machine that runs the app already has it: on a Mac it sits inside the app
+with a `/usr/local/bin/reportmateutil` link, and on Windows beside the app in
+`C:\Program Files\ReportMate`. On such a machine the CLI also picks up the app's
+saved connection, so there is nothing to configure (see [[Configuration]]).
 
-| Target | Runner | Archive |
-|---|---|---|
-| `aarch64-apple-darwin` | macOS | `reportmate-aarch64-apple-darwin.tar.gz` |
-| `x86_64-unknown-linux-gnu` | Linux | `reportmate-x86_64-unknown-linux-gnu.tar.gz` |
-| `x86_64-pc-windows-msvc` | Windows | `reportmate-x86_64-pc-windows-msvc.tar.gz` |
-| `aarch64-pc-windows-msvc` | Windows | `reportmate-aarch64-pc-windows-msvc.tar.gz` |
+## Release assets
 
-Two gaps worth knowing before you plan a rollout:
+Every push and pull request builds the full set as workflow artifacts. A
+`v<calendar-version>` tag (for example `v2026.09.11.1807`) publishes the same
+set as a GitHub release in one step, after every platform has built.
 
-- **There is no Intel macOS (`x86_64-apple-darwin`) build.** Apple Silicon only.
-  On an Intel Mac, build from source.
-- **The binaries are unsigned and unnotarized.** No codesigning or notarization
-  step exists in the release workflow. macOS Gatekeeper and Windows SmartScreen
-  will treat a downloaded binary accordingly.
+| Asset | Contents |
+|---|---|
+| `reportmateutil-aarch64-apple-darwin.tar.gz` | Apple silicon Mac |
+| `reportmateutil-x86_64-apple-darwin.tar.gz` | Intel Mac |
+| `reportmateutil-universal-apple-darwin.tar.gz` | Both Mac architectures, merged with `lipo` |
+| `ReportMateUtil-<version>.pkg` | Installer of the universal binary to `/usr/local/bin/reportmateutil` (identifier `io.reportmate.util`) |
+| `reportmateutil-x86_64-unknown-linux-gnu.tar.gz` | Linux x86-64 |
+| `reportmateutil-x86_64-pc-windows-msvc.tar.gz` | Windows x64 |
+| `reportmateutil-aarch64-pc-windows-msvc.tar.gz` | Windows on Arm |
 
-Each archive contains a single file: `reportmate` (or `reportmate.exe` on the
-Windows targets). There is no checksum file and no package-manager
-distribution — no Homebrew tap, no winget manifest, no `.deb` or `.msi`.
+Each tarball holds the single binary. Everything is unsigned and unnotarized:
+the public build produces unsigned artifacts, and an organisation that deploys
+the tool signs and notarizes it with its own identity. There is no checksum
+file and no package-manager distribution.
 
-## macOS and Linux
+## macOS
 
-Download the tarball for your target, extract it, and move the binary somewhere
-on your `PATH`.
-
-```
-tar -xzf reportmate-aarch64-apple-darwin.tar.gz
-sudo mv reportmate /usr/local/bin/reportmate
-```
-
-On macOS the binary is unsigned, so the first run may be blocked. Clear the
-quarantine attribute:
+Install the package:
 
 ```
-xattr -d com.apple.quarantine /usr/local/bin/reportmate
+sudo installer -pkg ReportMateUtil-2026.09.11.1807.pkg -target /
 ```
 
-Confirm it runs:
+Or extract a tarball and move the binary onto your `PATH`:
 
 ```
-reportmate --version
+tar -xzf reportmateutil-universal-apple-darwin.tar.gz
+```
+
+```
+sudo mv reportmateutil /usr/local/bin/reportmateutil
+```
+
+A downloaded unsigned binary may be blocked on first run. Clear the quarantine
+attribute:
+
+```
+xattr -d com.apple.quarantine /usr/local/bin/reportmateutil
+```
+
+## Linux
+
+```
+tar -xzf reportmateutil-x86_64-unknown-linux-gnu.tar.gz
+```
+
+```
+sudo mv reportmateutil /usr/local/bin/reportmateutil
 ```
 
 ## Windows
 
-Extract `reportmate.exe` from the tarball and place it in a directory on your
-`PATH`. Windows 10 and 11 ship `tar`, so no extra tool is needed.
+Windows 10 and 11 ship `tar`. Extract `reportmateutil.exe` and place it in a
+directory on your `PATH`; pick the `aarch64-pc-windows-msvc` archive on Arm.
 
 ```
-tar -xzf reportmate-x86_64-pc-windows-msvc.tar.gz
+tar -xzf reportmateutil-x86_64-pc-windows-msvc.tar.gz
 ```
-
-Pick the `aarch64-pc-windows-msvc` archive on Arm devices.
 
 ## Build from source
 
-You need a stable Rust toolchain. The crate targets edition 2021 and builds with
-`cargo` alone; there is no build script and no vendored C dependency — TLS is
-`rustls`, so there is no OpenSSL requirement.
+A stable Rust toolchain is all you need. TLS is rustls, so there is no OpenSSL
+dependency.
 
 ```
 git clone https://github.com/reportmate/reportmate-cli
-cd reportmate-cli
+```
+
+```
 cargo build --release
 ```
 
-The binary lands at `target/release/reportmate`. The release profile strips
-symbols and enables LTO.
-
-Version strings come from the `RM_VERSION` environment variable at compile time,
-which the release workflow sets from the git tag. A local build without it
-reports the Cargo package version instead.
+The binary is `target/release/reportmateutil`. The release profile strips
+symbols and enables LTO. A local build reports the Cargo package version; set
+`RM_VERSION` at build time to stamp a calendar version.
 
 ```
-RM_VERSION=2026.09.03.1400 cargo build --release
+RM_VERSION=2026.09.11.1807 cargo build --release
+```
+
+## Check it
+
+```
+reportmateutil --version
+```
+
+```
+reportmateutil config
 ```
 
 ## Upgrading
 
-Replace the binary. There is no self-update command, no version check against
-the server, and nothing on disk to migrate.
+Replace the binary, or install the newer package. There is no self-update and
+nothing on disk to migrate.

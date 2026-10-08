@@ -1,41 +1,39 @@
 # Development
 
-How to build, test and release the CLI. The repo is deliberately small: five
-Rust source files, two GitHub Actions workflows, and no build script.
+How to build, test and release the CLI.
 
 ## Prerequisites
 
-A stable Rust toolchain with `rustfmt` and `clippy`. Nothing else — TLS is
-rustls, so there is no OpenSSL or system library to install, and there is no
-code generation step.
+A stable Rust toolchain with `rustfmt` and `clippy`. TLS is rustls, so there is
+no OpenSSL or other system library to install, and there is no code-generation
+step.
 
 ## Layout
 
 | Path | What is in it |
 |---|---|
-| `src/main.rs` | Entry point, the command match arms, query-string helpers, and the unit tests |
-| `src/cli.rs` | The whole `clap` definition — every command, subcommand and flag |
-| `src/client.rs` | HTTP client: auth headers, timeout, and the GET/POST/PUT/PATCH/DELETE helpers |
-| `src/config.rs` | Environment-variable loading and credential selection |
-| `src/output.rs` | JSON pretty-printing and the two table renderers |
-| `Cargo.toml` | Crate metadata and the release profile |
-| `.github/workflows/ci.yml` | Format, clippy, build, test on every push and PR to `main` |
-| `.github/workflows/release.yml` | Cross-platform binaries on `v*` tags |
+| `src/main.rs` | Entry point, the command dispatch, the query-string builder, the `config` printer, unit tests |
+| `src/cli.rs` | The `clap` definition: every command, subcommand and flag, and the version constant |
+| `src/client.rs` | HTTP client: credential headers, timeout, JSON-or-text bodies |
+| `src/config.rs` | Endpoint and credential resolution (environment, app connection, runner preferences, Entra, AWS), unit tests |
+| `src/output.rs` | JSON and text printing, the devices and events tables |
+| `tests/routes.rs` | Contract tests against a recording mock API |
+| `tests/openapi.json` | The API's OpenAPI document, generated from the API source |
+| `.github/workflows/ci.yml` | Format, clippy, build and test on every push and pull request to `main` |
+| `.github/workflows/build.yml` | Every platform binary on every push and pull request; the release on a `v*` tag |
+| `.github/workflows/openapi-sync.yml` | Weekly regeneration of `tests/openapi.json` |
 
-The dependency set is intentionally short: `clap`, `reqwest`, `tokio`, `serde`,
-`serde_json`, `anyhow`, `comfy-table`, plus `libc` on Unix only (for the
-`SIGPIPE` reset).
+Dependencies: `clap`, `reqwest` (rustls), `tokio`, `serde`, `serde_json`,
+`anyhow`, `comfy-table`, plus `libc` on Unix for the `SIGPIPE` reset.
 
 ## Build and run
 
 ```
-git clone https://github.com/reportmate/reportmate-cli
-cd reportmate-cli
 cargo build
 ```
 
-Run against a live API by exporting the variables from [[Configuration]] and
-using `cargo run`. Note the `--` separating cargo's arguments from the CLI's.
+Run against a live API with `cargo run`; the `--` separates cargo's arguments
+from the CLI's.
 
 ```
 cargo run -- devices --limit 5
@@ -43,8 +41,7 @@ cargo run -- devices --limit 5
 
 ## Test, lint, format
 
-CI runs these four steps in order and treats any clippy warning as an error, so
-run them locally before pushing.
+CI runs these steps in order and treats any clippy warning as an error.
 
 ```
 cargo fmt --all -- --check
@@ -62,62 +59,69 @@ cargo build --locked
 cargo test --locked
 ```
 
-`--locked` means `Cargo.lock` must already be up to date; a dependency bump that
-is not committed will fail CI rather than silently resolving.
+`--locked` means `Cargo.lock` must be committed and current.
 
-## Test coverage, honestly
+## Tests
 
-The test module in `src/main.rs` covers `urlencode` and `query_string` only —
-five tests, all pure functions. Nothing that performs a request is tested: there
-is no mock HTTP server, no fixture responses, no snapshot tests of the table
-renderers, and no end-to-end test against a running API.
+Unit tests cover URL encoding, the query builder, `connection.json` parsing,
+`reg query` parsing, cloud detection from the host, and reading the audience
+from `/api/v1/auth/config`.
 
-If you are adding a command, the practical consequence is that CI will not catch
-a wrong path, a wrong method, or a broken table. Verify against a real or local
-API by hand.
+`tests/routes.rs` starts a recording mock of the API and runs the built binary
+against it with `REPORTMATE_NO_DISCOVERY=1`, so nothing on the test machine
+leaks in. It checks:
+
+- every command sends the exact method, path and query documented in its
+  `ROUTES` table;
+- POST and PUT bodies are the documented JSON;
+- each credential maps to its header;
+- API errors fail with the upstream status;
+- text endpoints print verbatim and JSON is the body pretty-printed;
+- destructive commands refuse without `--confirm`;
+- OpenAPI parity: every operation in `tests/openapi.json` has a `ROUTES` row,
+  and no row names an operation the API no longer has (`GET /api/v1/metrics` is
+  the one listed exception, since it is not in the spec).
+
+The `openapi-sync` workflow runs every Monday (and on demand), regenerates
+`tests/openapi.json` from the `reportmate-api` source with its
+`scripts/export_openapi.py`, and opens a pull request on `chore/openapi-sync`
+when it changes. A route added to the API fails that pull request until the CLI
+has a command for it.
 
 ## Adding a command
 
-1. Add a variant to `Command` in `src/cli.rs`, with doc comments — `clap` turns
-   those into the help text.
-2. Add the matching arm in `main.rs` and call the relevant `Client` helper.
-3. If it needs a table, add a renderer to `output.rs` and branch on
-   `args.output`; otherwise call `output::print_json`.
+1. Add the variant to `Command` (or a subcommand enum) in `src/cli.rs`, with
+   doc comments — `clap` turns them into help text.
+2. Add the arm in `src/main.rs`, building the query with `Query` so unset flags
+   are not sent.
+3. Add a row to `ROUTES` in `tests/routes.rs` naming the exact request and the
+   OpenAPI operation it implements.
 4. Update the [[Commands]] page.
 
-Field names in `clap`'s derive become kebab-case flags, so `include_archived`
-becomes `--include-archived` and the `CleanupUsage` variant becomes
-`cleanup-usage`.
+`clap` turns field names into kebab-case flags: `include_archived` becomes
+`--include-archived`, and `CollectionHealth` becomes `collection-health`.
 
 ## Versioning and releases
 
-The version string comes from `RM_VERSION` at compile time when set, and falls
-back to the Cargo package version otherwise. The release workflow sets it from
-the tag with the leading `v` stripped, so tag names carry the real version and
-`Cargo.toml`'s `version` field is only a development placeholder.
+The version comes from `RM_VERSION` at compile time and falls back to the Cargo
+package version (`0.1.0`), which is only a development placeholder. Release
+tags are `v` plus a calendar version, `vYYYY.MM.DD.HHMM`; the build workflow
+strips the `v` into `RM_VERSION`.
 
-Cutting a release is pushing a `v*` tag. The workflow then builds four targets
-in parallel, packages each binary as a `.tar.gz`, and attaches the archives to
-the GitHub release with `softprops/action-gh-release`.
+Releases are cut deliberately by pushing a tag; merging to `main` builds
+artifacts but publishes nothing.
 
 ```
-git tag v2026.09.03.1400
-git push origin v2026.09.03.1400
+git tag v2026.09.11.1807
 ```
 
-The matrix has `fail-fast: false`, so one target failing still ships the others —
-check that all four archives are attached before announcing a release.
+```
+git push origin v2026.09.11.1807
+```
 
-There is no signing, notarization, checksum generation, or package-manager
-publication in the workflow, and the crate is not published to crates.io.
-
-## Known rough edges
-
-Worth knowing before you file a bug that is really a design gap:
-
-- No config file or profiles; the source comments flag this as future work.
-- Responses are untyped `serde_json::Value`. The stated intent is to generate a
-  typed client from the API's OpenAPI spec later.
-- No retry, backoff, or rate-limit handling.
-- The 120-second timeout is hard-coded.
-- No Intel macOS release target.
+`build.yml` builds Linux and both Windows targets in a matrix, and both macOS
+architectures on one macOS runner so it can `lipo` the universal binary and
+build the unsigned `.pkg`. The `release` job runs only on a tag, only after
+every build job succeeded, and attaches every asset in one call, so a release
+never appears with an asset missing. Nothing is signed, notarized or published
+to crates.io.
