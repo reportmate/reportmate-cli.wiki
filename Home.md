@@ -11,12 +11,13 @@ on; the device agents are `reportmate-client-mac` and `reportmate-client-win`.
 ## What it does
 
 - Covers the `/api/v1` surface: fleet and device reads, module reports,
-  applications usage and distribution, certificates, fleet-wide log sweeps,
-  events and ingest failures, dashboard, health and metrics, API keys,
-  usage-history and installs maintenance, and org settings. `module` reaches
-  any GET route under `/api/v1/`, and `raw` reaches any path with any method,
-  which is how the API's inventory-state and orphan-cleanup operations are
-  called (they have no dedicated command yet).
+  applications usage and distribution, certificates, system, security, identity
+  and management reports, fleet-wide log sweeps, events and ingest failures,
+  dashboard and insight cards, inventory state, health and metrics, API keys,
+  usage-history, installs, certificate and orphan maintenance, and org
+  settings. `module` reaches any GET route under `/api/v1/`, and `raw` reaches
+  any path with any method. Some of these commands are not yet in a release; see
+  [[Commands]].
 - Configures itself. The endpoint and credential come from the environment, the
   ReportMate app's saved connection, an Entra sign-in through `az`, the device
   runner's preferences, or an AWS deployment's Secrets Manager, in that order.
@@ -24,10 +25,11 @@ on; the device agents are `reportmate-client-mac` and `reportmate-client-win`.
 - Prints JSON for scripts and agents with `--output json`; errors go to stderr
   with a non-zero exit code.
 - Tracks the API: a contract test fails when the copy of the API's OpenAPI
-  document in `tests/openapi.json` has an operation the CLI has no command for,
-  and a weekly workflow refreshes that copy.
+  document in `tests/openapi.json` has an operation or query parameter the CLI
+  cannot send, and a weekly workflow refreshes that copy.
 
-Latest release: `v2026.09.11.1807`, built from the head of `main`.
+Downloads are on the
+[Releases page](https://github.com/reportmate/reportmate-cli/releases).
 
 ## Pages
 
@@ -48,8 +50,8 @@ Latest release: `v2026.09.11.1807`, built from the head of `main`.
 |---|---|---|
 | [reportmate-api](https://github.com/reportmate/reportmate-api) | [wiki](https://github.com/reportmate/reportmate-api/wiki) | FastAPI ingest and query backend; every command here calls it |
 | [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | [wiki](https://github.com/reportmate/reportmate-app-web/wiki) | Next.js dashboard |
-| [reportmate-app-swift](https://github.com/reportmate/reportmate-app-swift) | [wiki](https://github.com/reportmate/reportmate-app-swift/wiki) | ReportMate for Mac, which bundles `reportmateutil` |
-| [reportmate-app-csharp](https://github.com/reportmate/reportmate-app-csharp) | [wiki](https://github.com/reportmate/reportmate-app-csharp/wiki) | ReportMate for Windows, which bundles `reportmateutil` |
+| [reportmate-app-swift](https://github.com/reportmate/reportmate-app-swift) | [wiki](https://github.com/reportmate/reportmate-app-swift/tree/main/wiki) | ReportMate for Mac, which bundles `reportmateutil` |
+| [reportmate-app-csharp](https://github.com/reportmate/reportmate-app-csharp) | [wiki](https://github.com/reportmate/reportmate-app-csharp/tree/main/wiki) | ReportMate for Windows, which bundles `reportmateutil` |
 | [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | [wiki](https://github.com/reportmate/reportmate-client-win/wiki) | Windows agent, `managedreportsrunner` |
 | [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | [wiki](https://github.com/reportmate/reportmate-client-mac/wiki) | macOS agent, `managedreportsrunner` |
 | [reportmate-cli](https://github.com/reportmate/reportmate-cli) | [wiki](https://github.com/reportmate/reportmate-cli/wiki) | This admin CLI, `reportmateutil` |

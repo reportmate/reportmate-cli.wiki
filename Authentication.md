@@ -8,9 +8,9 @@ it. Where that credential comes from is covered in [[Configuration]].
 
 | Credential | Source | Header sent |
 |---|---|---|
-| Scoped API key | `REPORTMATE_API_KEY`, the app's Keychain item, or the Windows runner's `ReadApiKey` | `X-API-Key` |
+| Scoped API key | `REPORTMATE_API_KEY`, the app's managed profile on macOS, or the Windows runner's `ReadApiKey` | `X-API-Key` |
 | OIDC bearer token | `REPORTMATE_TOKEN`, or minted by `az account get-access-token` for the Entra audience | `Authorization: Bearer <token>` |
-| Shared passphrase | `REPORTMATE_PASSPHRASE`, the app's Keychain item, the runner's preferences, or AWS Secrets Manager | `X-Client-Passphrase` |
+| Shared passphrase | `REPORTMATE_PASSPHRASE`, the app's managed profile on macOS, the runner's preferences, or AWS Secrets Manager | `X-Client-Passphrase` |
 | Internal secret | `REPORTMATE_INTERNAL_SECRET` only | `X-Internal-Secret` |
 
 Exactly one of the first three is sent. In the environment the order is API key,
@@ -35,31 +35,37 @@ same response to revoke it later.
 
 ## Scopes
 
-The API defines three scopes and derives the one a request needs from its method
+The API defines five scopes and derives the one a request needs from its method
 and path.
 
 | Scope | Covers |
 |---|---|
-| `read` | GET requests |
+| `read` | GET requests, except the usage aggregate |
 | `ingest` | POST requests outside `/admin` |
 | `admin` | Any path containing `/admin`, plus every PUT, PATCH and DELETE |
+| `usage_aggregate` | `GET /api/v1/applications/usage/aggregate`, which a `read` key cannot call |
+| `inventory_export` | A read-only subset for bulk export: the fleet lists for `hardware`, `system`, `network`, `security`, `management`, `inventory`, `peripherals`, `identity`, `installs/full`, `applications` and `events`. No per-device or admin requests |
 
 Mapped onto the CLI:
 
 | Commands | Scope |
 |---|---|
-| `devices`, `device` (read subcommands), `module`, `apps`, `certificates`, `logs`, `events`, `events failures`, `events payload`, `dashboard`, `metrics`, `negotiate`, `admin debug-database`, `settings get` | `read` |
-| `health` | none at the API; the CLI still resolves a credential before sending it |
+| `devices`, `device` (read subcommands), `module`, `apps` (except `usage-aggregate`), `certificates`, `system`, `security`, `identity`, `management`, `insights`, `inventory-state get`, `logs`, `events`, `events failures`, `events payload`, `dashboard`, `metrics`, `negotiate`, `admin debug-database`, `settings get` | `read` |
+| `apps usage-aggregate` | `usage_aggregate` |
+| `health`, `auth-config` | none at the API; the CLI still resolves a credential before sending it |
 | `events submit` | `ingest` |
 | `device … archive`, `unarchive`, `delete` | `admin` |
-| `api-keys …`, `admin usage-history …`, `admin installs …` | `admin` |
+| `inventory-state set`, `api-keys …`, `admin usage-history …`, `admin installs …`, `admin certificates …`, `admin orphans …` | `admin` |
 | `settings set`, `settings discover` | internal secret; no scope is sufficient |
 | `raw` | depends on the method and path |
 
-API keys are the only scope-limited credential. The API grants the shared
-passphrase and the internal secret every scope, so a passphrase can run
-destructive admin commands. A bearer token's scopes come from its roles, groups
-or `scp` claims as mapped by the API's OIDC settings.
+The internal secret has every scope. The shared passphrase can read and submit
+(including `apps usage-aggregate`), and can also run
+`admin usage-history export` and `integrity`, `inventory-state set`, and
+`device … archive` and `unarchive`; it cannot delete or run other admin
+commands. An API key carries only the scopes it was created with. A bearer
+token's scopes come from its roles, groups or `scp` claims as mapped by the
+API's OIDC settings.
 
 Because the internal secret is a full-access credential sent on every request,
 set it only in the shell where you run `settings set` or `settings discover`.
@@ -78,8 +84,7 @@ reportmateutil api-keys create fleet-audit --scope read
 
 ## What the CLI does not do
 
-- It never writes a credential anywhere. It reads the app's Keychain item but
-  does not create or change it.
+- It never writes a credential anywhere, and it never reads the Keychain.
 - It does not take a credential from a flag or stdin.
 - It does not redact error output: an error includes the full upstream response
   body.

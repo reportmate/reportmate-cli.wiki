@@ -8,10 +8,14 @@ read `GET /api/v1/auth/config` to discover an Entra audience (see
 [[Configuration]]).
 
 A contract test fails the build when the API's OpenAPI document, as copied into
-`tests/openapi.json`, has an operation the CLI has no command for (see
-[[Development]]). Operations the API has that no command names yet —
-`GET`/`PUT /api/v1/inventory-state` and `GET`/`DELETE /api/v1/admin/orphans` —
-are reachable with `raw`, and their GET forms with `module`.
+`tests/openapi.json`, has an operation or query parameter the CLI cannot send
+(see [[Development]]).
+
+These are not yet in a release (latest: `v2026.10.22.1330`): `system`,
+`security`, `identity`, `management`, `insights`, `inventory-state`,
+`auth-config`, `apps usage-aggregate`, `admin certificates`, `admin orphans`,
+`certificates --class` and `reset-baseline --device`. With a released binary,
+call the same paths with `raw`.
 
 ## Global flags
 
@@ -48,7 +52,22 @@ flag. The endpoint and credential are resolved automatically; see
 | `apps by-device APP` | `GET /api/v1/applications/usage/by-device` |
 | `apps distribution NAMES` | `GET /api/v1/applications/distribution` |
 | `apps collection-health` | `GET /api/v1/applications/collection-health` |
+| `apps usage-aggregate DAY` | `GET /api/v1/applications/usage/aggregate` |
 | `certificates` | `GET /api/v1/security/certificates` |
+| `system services`, `updates`, `background`, `binaries`, `extensions` | `GET /api/v1/system/{report}` |
+| `system filters REPORT` | `GET /api/v1/system/{report}/filters` |
+| `security vulnerabilities`, `detections` | `GET /api/v1/security/{report}` |
+| `security filters REPORT` | `GET /api/v1/security/{report}/filters` |
+| `identity posture` | `GET /api/v1/identity/posture` |
+| `management profiles` | `GET /api/v1/management/profiles` |
+| `management profile-filters` | `GET /api/v1/management/profiles/filters` |
+| `management logs` | `GET /api/v1/management/logs/fleet` |
+| `insights all` | `GET /api/v1/dashboard/insights` |
+| `insights card NAME` | `GET /api/v1/dashboard/insights/{card}` |
+| `insights app-usage` | `GET /api/v1/dashboard/insights/appUsage` |
+| `insights tool-log-devices TOOL` | `GET /api/v1/dashboard/insights/managementToolLogs/devices` |
+| `inventory-state get` | `GET /api/v1/inventory-state` |
+| `inventory-state set JSON` | `PUT /api/v1/inventory-state` |
 | `logs TOOL` | `GET /api/v1/management/logs/{tool}` |
 | `events` | `GET /api/v1/events` |
 | `events failures` | `GET /api/v1/events/failures` |
@@ -60,6 +79,7 @@ flag. The endpoint and credential are resolved automatically; see
 | `health --full` | `GET /api/v1/health` |
 | `metrics` | `GET /api/v1/metrics` |
 | `negotiate` | `GET /api/v1/negotiate` |
+| `auth-config` | `GET /api/v1/auth/config` |
 | `api-keys list` | `GET /api/v1/admin/api-keys` |
 | `api-keys create NAME` | `POST /api/v1/admin/api-keys` |
 | `api-keys revoke KEY_ID` | `DELETE /api/v1/admin/api-keys/{key_id}` |
@@ -70,6 +90,9 @@ flag. The endpoint and credential are resolved automatically; see
 | `admin usage-history cleanup` | `DELETE /api/v1/admin/usage-history/cleanup` |
 | `admin installs clear-errors` | `DELETE /api/v1/admin/installs/clear-errors` |
 | `admin installs reclassify` | `POST /api/v1/admin/installs/reclassify` |
+| `admin certificates reclassify` | `POST /api/v1/admin/security/certificates/reclassify` |
+| `admin orphans list` | `GET /api/v1/admin/orphans` |
+| `admin orphans delete ID... --confirm` | `DELETE /api/v1/admin/orphans` |
 | `admin debug-database` | `GET /api/v1/debug/database` |
 | `settings get` | `GET /api/v1/settings` |
 | `settings set JSON` | `PUT /api/v1/settings` |
@@ -185,9 +208,10 @@ Fleet-wide report for a module. Always prints JSON.
 | `--param KEY=VALUE` | `KEY=VALUE` | Repeatable; for any other query parameter |
 
 Modules include `hardware`, `applications`, `installs`, `network`, `security`,
-`management`, `inventory`, `system`, `peripherals`, `identity` and `profiles`,
-plus nested variants such as `installs/full`. The name is a path fragment, not
-an enum, so any `/api/v1/<name>` GET route works.
+`management`, `inventory`, `system`, `peripherals` and `identity`, plus nested
+variants such as `installs/full`. The name is a path fragment, not an enum, so
+any `/api/v1/<name>` GET route works. For configuration profiles use
+`management profiles`, described under `management` below.
 
 ```
 reportmateutil module hardware --limit 100
@@ -314,6 +338,21 @@ Freshness of application data collection across the fleet.
 reportmateutil apps collection-health --fresh-days 7 --stale-days 30
 ```
 
+### apps usage-aggregate
+
+One day's usage and device coverage by room, area and platform, without
+identities. Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Argument | Sent as | Notes |
+|---|---|---|
+| `DAY` | `day` | Positional, `YYYY-MM-DD`; a completed day within the last 548 days |
+
+It needs the `usage_aggregate` scope, which a `read` key does not have.
+
+```
+reportmateutil apps usage-aggregate 2026-12-01
+```
+
 ## certificates
 
 Searches certificates across the fleet. `certs` is a visible alias. Prints
@@ -323,13 +362,148 @@ JSON.
 |---|---|---|
 | `--search TEXT` | empty | Matches common name, issuer, subject or serial number |
 | `--status S` | `all` | `all`, `valid`, `expired`, `expiring` |
-| `--limit N` | | |
+| `--class C` | | `actionable` (API default), `system-managed`, `trust-store`, `hidden`, `all` |
+| `--limit N` | | 1–10000, API default 1000 |
 | `--include-archived` | | |
+
+Without `--class` only actionable certificates are returned. `--class` is not
+yet in a release; with a released binary use
+`raw /api/v1/security/certificates --param class=all`.
 
 `search` and `status` are always sent, with their defaults when not given.
 
 ```
 reportmateutil certificates --search "Contoso Root" --status expiring
+```
+
+## Report flags
+
+The `system`, `security`, `identity` and `management profiles` reports are not
+yet in a release (latest: `v2026.10.22.1330`). They print JSON and share these
+flags.
+
+| Flag | Sent as | Notes |
+|---|---|---|
+| `--platform` | `platform` | `windows` or `macos` |
+| `--usages`, `--catalogs`, `--areas`, `--fleets`, `--locations`, `--rooms` | same names | Inventory facets, comma-separated |
+| `--inventory-states` | `inventoryStates` | `checked_out`, `storage`, `decommissioning` |
+| `--include-archived` | `includeArchived=true` | |
+| `--search` | `search` | Free text |
+| `--limit N` | `limit` | Rows; default and maximum depend on the report |
+| `--offset N` | `offset` | |
+
+All of them except `security detections` also take `--freshness` (`all`,
+`fresh`, `stale`, `unknown`) and `--max-age-hours N` (1–8760, sent as
+`maxAgeHours`).
+
+Flags that take exact names or ids (`--item`, `--update`, `--cve`,
+`--identifier`, `--service-name`, `--application-name`) are repeated once per
+value rather than comma-separated.
+
+## system
+
+Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Own flags |
+|---|---|
+| `services` | `--service TEXT`, `--application TEXT` (substrings), `--service-name`, `--application-name` (exact, repeatable), `--versions`, `--states`, `--startups` |
+| `updates` | `--update KEY`, `--cve ID` (Windows only; both repeatable), `--states`, `--security-only`, `--deferred all\|yes\|no`, `--reboot-required`, `--min-age-days N` |
+| `background` | `--item` (`task:PATH`, `launchd:LABEL`, `loginItem:NAME`; repeatable), `--enabled`, `--last-runs`, `--origins`, `--kinds` |
+| `binaries` | `--item binary:NAME` (repeatable), `--categories`, `--sources`, `--running`, `--versions` |
+| `extensions` | `--item` (`systemExtension:ID`, `kernelExtension:NAME`, `helper:NAME`; repeatable), `--activations`, `--signatures`, `--managed`, `--team-ids`, `--kinds` |
+| `filters REPORT` | The values a report can be filtered by; `REPORT` is one of the five names above. Takes the report flags without search, paging or freshness; `filters updates` takes only `--platform` and `--include-archived` |
+
+```
+reportmateutil system updates --security-only --min-age-days 14
+```
+
+```
+reportmateutil system services --service sshd --states running
+```
+
+## security
+
+`vulns` is a visible alias for `security vulnerabilities`. Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Own flags |
+|---|---|
+| `vulnerabilities` | `--view devices\|summary` (one row per device and CVE, or per CVE), `--cve` (CVE id or update identifier, repeatable), `--statuses`, `--severities`, `--exploited all\|yes\|no\|unknown` |
+| `detections` | `--days N` (last seen within; `0` for all), `--vendors`, `--categories`, `--severities`, `--statuses` |
+| `filters REPORT` | `REPORT` is `vulnerabilities` or `detections`. Takes only `--platform` and `--include-archived` |
+
+```
+reportmateutil security vulnerabilities --view summary --exploited yes
+```
+
+## identity
+
+`identity posture` reports sign-in and recovery posture, one row per device.
+Not yet in a release (latest: `v2026.10.22.1330`).
+
+`--views` takes a comma-separated list of `noLaps`, `noValidPrt`, `autoLogin`,
+`expiredPssoToken`, `activationLock` and `noRecoveryKey`; a device must match
+every one.
+
+```
+reportmateutil identity posture --platform macos
+```
+
+## management
+
+Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Flags |
+|---|---|
+| `profiles` | The report flags, plus `--kind profile\|preference`, `--identifier` (profile identifier or preference domain, repeatable), `--preference-key`, `--states` |
+| `profile-filters` | `--include-archived` |
+| `logs` | `--hours 24\|168`, `--tool` (log root key), `--level error\|warning`, `--message ID`, `--platform all\|macOS\|Windows` |
+
+`management logs` groups the management tools' errors and warnings across the
+fleet by message.
+
+```
+reportmateutil management profiles --kind preference --identifier com.example.app --preference-key Setting
+```
+
+```
+reportmateutil management logs --hours 168 --level error
+```
+
+## insights
+
+Dashboard insight cards. Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Flags |
+|---|---|
+| `all` | `--platform`, `--include-archived` |
+| `card NAME` | `--platform`, `--include-archived`; names include `osCurrency`, `installHealth`, `managementToolLogs` |
+| `app-usage` | `--platform`, `--usages`, `--catalogs`, `--days N` (1–365) |
+| `tool-log-devices TOOL` | `--level error\|warning`, `--hours N` (1–168), `--platform` |
+
+Here `--platform` is `all`, `macOS` or `Windows`.
+
+```
+reportmateutil insights all --platform macOS
+```
+
+## inventory-state
+
+Inventory state (checked out, storage, decommissioning) per device. Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Notes |
+|---|---|
+| `get` | Every device's state |
+| `set JSON` | Writes states in bulk. `JSON` is inline or `@path`, an object with a `devices` array (each entry has `serialNumber` and `state`) and an optional `replace` boolean. Admin scope, or the shared passphrase |
+
+`"replace": true` clears every device the document does not name, so the CLI
+refuses it without `--confirm`.
+
+```
+reportmateutil inventory-state get
+```
+
+```
+reportmateutil inventory-state set @states.json
 ```
 
 ## logs
@@ -457,6 +631,15 @@ Real-time (SignalR / Web PubSub) negotiate: returns a connection URL and token.
 reportmateutil negotiate
 ```
 
+## auth-config
+
+The credentials the API accepts, and the OIDC details needed to get a token for
+it. Prints JSON. Not yet in a release (latest: `v2026.10.22.1330`).
+
+```
+reportmateutil auth-config
+```
+
 ## api-keys
 
 Manages per-client API keys. All three need the admin scope and print JSON.
@@ -466,7 +649,8 @@ reportmateutil api-keys list
 ```
 
 `create NAME` posts `{"client_id": NAME, "scopes": [...]}`. `--scope` is
-repeatable, takes `read`, `ingest` or `admin`, and defaults to `read`. The
+repeatable, takes `read`, `ingest`, `admin`, `usage_aggregate` or
+`inventory_export`, and defaults to `read`. The
 response holds the full key, which the API shows exactly once.
 
 ```
@@ -487,8 +671,9 @@ reportmateutil api-keys revoke 0123456789ab
 ## admin
 
 Maintenance and diagnostics. Everything here prints JSON except
-`usage-history export`, which prints CSV. `usage-history` and `installs` need
-the admin scope; `debug-database` (`GET /api/v1/debug/database`, outside
+`usage-history export`, which prints CSV. `usage-history`, `installs`,
+`certificates` and `orphans` need the admin scope (see [[Authentication]] for
+what the shared passphrase may run); `debug-database` (`GET /api/v1/debug/database`, outside
 `/admin`) needs only `read`.
 
 ### admin usage-history
@@ -498,7 +683,7 @@ the admin scope; `debug-database` (`GET /api/v1/debug/database`, outside
 | `date-anomalies` | `--floor YYYY-MM-DD` (rows dated before it are implausible; API default 548 days ago), `--limit N` (sample rows per bucket, 1–1000) |
 | `integrity` | `--days N` (1–90, API default 7), `--sample N` (offending device-days returned, 1–200, API default 20) |
 | `export` | `--from YYYY-MM-DD` (inclusive, required), `--to YYYY-MM-DD` (exclusive, required), `--out PATH` / `-o PATH` |
-| `reset-baseline` | `--before YYYY-MM-DD` (required), `--confirm`, `--reason TEXT` |
+| `reset-baseline` | `--before YYYY-MM-DD` (required), `--device SERIAL` (repeatable), `--confirm`, `--reason TEXT` |
 | `cleanup` | `--months N` (default 18, 1–36) |
 
 `date-anomalies` lists rows whose date could not have come from a healthy
@@ -522,9 +707,10 @@ reportmateutil admin usage-history export --from 2026-08-01 --to 2026-09-01 --ou
 
 `reset-baseline` archives and removes rows dated before `--before`. Without
 `--confirm` the API returns a preview and changes nothing. `--reason` is
-recorded on the archived rows so the batch can be identified later. The API
-also takes a repeatable `device` parameter that limits the reset to given
-serial numbers; the CLI has no flag for it, so send it with `raw`.
+recorded on the archived rows so the batch can be identified later.
+`--device SERIAL` (repeatable) limits the reset to those serial numbers; without
+it the whole fleet is covered. `--device` is not yet in a release: a released
+binary rejects it, so send the `device` parameter with `raw` there.
 
 ```
 reportmateutil admin usage-history reset-baseline --before 2026-01-01 --reason "term reset" --confirm
@@ -556,6 +742,33 @@ reportmateutil admin installs clear-errors --days 10 --item-age-days 30
 
 ```
 reportmateutil admin installs reclassify --limit 500
+```
+
+### admin certificates
+
+`reclassify` re-runs the certificate classifier over stored security rows.
+`--batch N` sets the rows read per batch (1–500, API default 100) and `--limit N`
+stops after that many rows. Not yet in a release (latest: `v2026.10.22.1330`).
+
+```
+reportmateutil admin certificates reclassify --limit 500
+```
+
+### admin orphans
+
+Module rows whose device no longer exists. Not yet in a release (latest: `v2026.10.22.1330`).
+
+| Subcommand | Flags |
+|---|---|
+| `list` | `--samples N` (sample device ids per table, 0–50, API default 5) |
+| `delete ID...` | `--confirm`, without which the CLI refuses. Deletes the rows of the named orphaned device ids |
+
+```
+reportmateutil admin orphans list
+```
+
+```
+reportmateutil admin orphans delete <device-id> --confirm
 ```
 
 ### admin debug-database

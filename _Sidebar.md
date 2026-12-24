@@ -14,8 +14,8 @@
 
 - [reportmate-api](https://github.com/reportmate/reportmate-api/wiki)
 - [reportmate-app-web](https://github.com/reportmate/reportmate-app-web/wiki)
-- [reportmate-app-swift](https://github.com/reportmate/reportmate-app-swift/wiki)
-- [reportmate-app-csharp](https://github.com/reportmate/reportmate-app-csharp/wiki)
+- [reportmate-app-swift](https://github.com/reportmate/reportmate-app-swift/tree/main/wiki)
+- [reportmate-app-csharp](https://github.com/reportmate/reportmate-app-csharp/tree/main/wiki)
 - [reportmate-client-win](https://github.com/reportmate/reportmate-client-win/wiki)
 - [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac/wiki)
 - [reportmate-mcp](https://github.com/reportmate/reportmate-mcp/wiki)

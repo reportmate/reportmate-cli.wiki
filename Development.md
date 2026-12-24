@@ -80,16 +80,18 @@ leaks in. It checks:
 - destructive commands refuse without `--confirm`;
 - OpenAPI parity: every operation in `tests/openapi.json` has a `ROUTES` row,
   and no row names an operation the API no longer has (`GET /api/v1/metrics` is
-  the one listed exception, since it is not in the spec).
+  the one listed exception, since it is not in the spec);
+- query-parameter parity (`every_query_parameter_has_a_flag`): every query
+  parameter in the spec is sent by some flag. The plain reports `module` reaches
+  are exempt, since `--param` covers them.
 
 The `openapi-sync` workflow runs every Monday (and on demand), regenerates
 `tests/openapi.json` from the `reportmate-api` source with its
 `scripts/export_openapi.py`, and opens a pull request on `chore/openapi-sync`
-when it changes. When the refreshed spec gains an operation, the parity test
-(`every_api_operation_has_a_command`) fails on that branch until the CLI has a
-command for it and a `ROUTES` row. A pull request opened by the workflow's own
-token does not start the `ci` workflow by itself, so run it on that branch or
-push to it to see the result.
+when it changes. The sync workflow runs the route tests against the new spec
+itself, writes the result into the pull request body and fails when there is a
+gap: an operation with no command (`every_api_operation_has_a_command`) or a
+query parameter with no flag.
 
 ## Adding a command
 
@@ -98,7 +100,9 @@ push to it to see the result.
 2. Add the arm in `src/main.rs`, building the query with `Query` so unset flags
    are not sent.
 3. Add a row to `ROUTES` in `tests/routes.rs` naming the exact request and the
-   OpenAPI operation it implements.
+   OpenAPI operation it implements. Every query parameter of that operation
+   needs a flag that sends it, or `every_query_parameter_has_a_flag` fails; for
+   reports that use the shared flags, add the command to `SHARED_FLAG_REPORTS`.
 4. Update the [[Commands]] page.
 
 `clap` turns field names into kebab-case flags: `include_archived` becomes
@@ -114,12 +118,14 @@ strips the `v` into `RM_VERSION`.
 Releases are cut deliberately by pushing a tag; merging to `main` builds
 artifacts but publishes nothing.
 
+Replace `vYYYY.MM.DD.HHMM` with the current date and time.
+
 ```
-git tag v2026.09.11.1807
+git tag vYYYY.MM.DD.HHMM
 ```
 
 ```
-git push origin v2026.09.11.1807
+git push origin vYYYY.MM.DD.HHMM
 ```
 
 `build.yml` builds Linux and both Windows targets in a matrix, and both macOS

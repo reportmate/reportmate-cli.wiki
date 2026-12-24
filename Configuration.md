@@ -31,14 +31,17 @@ The credential comes from the first of:
    `authMethod`:
    - `entraBearer` — a token from `az account get-access-token` for the Entra
      audience (from `REPORTMATE_OIDC_AUDIENCE` or the app's `oidcAudience`).
-   - `apiKey` — the API key the app stored in the macOS Keychain.
-   - `passphrase` — the passphrase the app stored in the macOS Keychain.
-   - no method recorded — the Keychain API key, else the Keychain passphrase.
+   - `apiKey` — `ApiKey` from a managed profile for `com.github.reportmate.mac`
+     (macOS only).
+   - `passphrase` — `Passphrase` from the same managed profile (macOS only).
+   - no method recorded — the profile's `ApiKey`, else its `Passphrase`.
 3. Entra sign-in for the deployment, ahead of any shared secret on the machine.
    The audience comes from `REPORTMATE_OIDC_AUDIENCE`, the app's connection, or
    the API's own `GET /api/v1/auth/config` when OIDC is enabled there (5-second
-   timeout). The audience is exchanged for a token with
-   `az account get-access-token`. Nothing is stored.
+   timeout). Discovery runs only over https (or http to localhost), and a
+   discovered audience is accepted only if it is an `api://` URI. The audience
+   is exchanged for a token with `az account get-access-token`. Nothing is
+   stored.
 4. The device runner's preferences: on Windows the read-scoped `ReadApiKey`,
    then the shared passphrase; on macOS the shared passphrase. The runner's
    ingest-only `ApiKey` is never used for reads.
@@ -53,11 +56,11 @@ When a step is tried and fails (for example `az` returns no token), the reason
 is kept as a note: `config` prints it, and the `no credential` error lists it.
 
 `REPORTMATE_NO_DISCOVERY=1` (also `true` or `yes`) confines resolution to the
-environment: the app's `connection.json`, the runner's preferences, Entra
-discovery and AWS Secrets Manager are all skipped. Use it in CI and in scripts
-that must not pick up the machine's own connection. On macOS, when the
-environment holds no credential, the app's Keychain item is still looked up even
-with discovery off, so set a credential in the environment as well.
+environment: the app's `connection.json` and managed profile, the runner's
+preferences, Entra discovery and AWS Secrets Manager are all skipped. Use it in
+CI and in scripts that must not pick up the machine's own connection. Releases
+up to `v2026.10.22.1330` still read the app's managed profile on macOS with
+discovery off, so set a credential in the environment as well.
 
 ## Environment variables
 
@@ -114,11 +117,9 @@ Windows runner (`HKLM\SOFTWARE\ReportMate\Settings`), so on Windows the app's
 endpoint and `ReadApiKey` arrive through the runner step below rather than
 through `connection.json`.
 
-A secret the app uses comes from the macOS Keychain generic-password item with
-service `com.github.reportmate.mac` and account `ApiKey` or `Passphrase`. macOS
-asks once to allow the CLI to read it. The Keychain is touched only for a
-secret, never for the endpoint, method or audience. On Windows and Linux the
-app's saved secrets are not read.
+The CLI never reads the Keychain. A secret for the app's connection comes from
+the environment, a managed profile for `com.github.reportmate.mac` (keys
+`ApiKey` and `Passphrase`, macOS only), or the runner's shared passphrase.
 
 ## The device runner's preferences
 
@@ -134,10 +135,12 @@ the base key.
 ## Multiple instances
 
 With no profiles, point at a second API for one command by setting the
-variables inline.
+variables inline. With discovery off the credential must come from the
+environment too; set the second instance's key on the same line, so that a key
+already exported for the first one is not sent to it.
 
 ```
-REPORTMATE_NO_DISCOVERY=1 REPORTMATE_API_URL=https://staging.example.com reportmateutil devices --limit 5
+REPORTMATE_NO_DISCOVERY=1 REPORTMATE_API_URL=https://staging.example.com REPORTMATE_API_KEY=rm_example_notarealsecret reportmateutil devices --limit 5
 ```
 
 ## Fixed behaviour

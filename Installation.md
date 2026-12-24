@@ -15,7 +15,8 @@ Windows), so there is nothing to configure (see [[Configuration]]).
 
 ## Release assets
 
-Every push and pull request builds the full set as workflow artifacts. A
+Every push to `main` and every pull request to it builds the full set as
+workflow artifacts, as does a manual run. A
 `v<calendar-version>` tag (for example `v2026.09.11.1807`) publishes the same
 set as a GitHub release in one step, after every platform has built.
 
@@ -36,10 +37,10 @@ file and no package-manager distribution.
 
 ## macOS
 
-Install the package:
+Install the package, replacing `<version>` with the version you downloaded:
 
 ```
-sudo installer -pkg ReportMateUtil-2026.09.11.1807.pkg -target /
+sudo installer -pkg ReportMateUtil-<version>.pkg -target /
 ```
 
 Or extract a tarball and move the binary onto your `PATH`:

@@ -86,8 +86,9 @@ reportmateutil device SERIAL123 info
 
 ## 6. Use it from a script
 
-`--output json` is global. Every command prints JSON with it; most print JSON
-without it.
+`--output json` is global. Every command except the text ones (`metrics`,
+`admin usage-history export`, and a `raw` request that returns text) prints JSON
+with it; most print JSON without it.
 
 ```
 reportmateutil devices --output json | jq -r '.devices[].serialNumber'

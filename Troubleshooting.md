@@ -31,15 +31,6 @@ and failed is listed under the message, for example:
 Run `az login` (or `aws sso login` for an AWS deployment), or set a credential
 in the environment.
 
-## macOS asks to allow access to a Keychain item
-
-The CLI reads the API key or passphrase the ReportMate app stored in the
-Keychain. Allow it once. The prompt appears only when the app's connection uses
-an API key or passphrase (or records no method) and no credential is set in the
-environment. Setting `REPORTMATE_API_KEY`, `REPORTMATE_TOKEN` or
-`REPORTMATE_PASSPHRASE` avoids the lookup; `REPORTMATE_NO_DISCOVERY` alone does
-not.
-
 ## Requests hit the wrong instance
 
 The machine's own connection was picked up. Check the source line in
@@ -63,8 +54,9 @@ sign-in. A bearer token from `az` expires; re-run `az login`.
 Error: PATCH /api/v1/device/SERIAL123/archive -> 403 Forbidden: {"detail":"This credential lacks the required 'admin' scope."}
 ```
 
-The key is not admin-scoped. Anything under `/admin`, and every PUT, PATCH and
-DELETE, needs `admin`. See [[Authentication]].
+The credential lacks `admin`. Anything under `/admin`, and every PUT, PATCH and
+DELETE, needs it. The shared passphrase is allowed only a few of these requests.
+See [[Authentication]].
 
 ## 401 or 403 on `settings set` or `settings discover`
 
@@ -141,7 +133,7 @@ publicly trusted certificate.
 
 ## `--help` describes `config` as API health
 
-In the top-level `--help` list, `health` has no description and `config` shows
+In releases up to `v2026.10.22.1330`, in the top-level `--help` list, `health` has no description and `config` shows
 health's line ahead of its own. Both commands behave as documented on
 [[Commands]]; only the help text is crossed.
 
